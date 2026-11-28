@@ -1,0 +1,23 @@
+AARAV SHARMA
+Aspiring Data Scientist | MCA Student
+Email: aarav@example.com | Pune, India
+
+PROFESSIONAL SUMMARY
+MCA student interested in Data Science, Artificial Intelligence and Machine Learning.
+
+EDUCATION
+Master of Computer Applications - Data Science and Artificial Intelligence
+Bachelor of Computer Applications
+
+TECHNICAL SKILLS
+Python, Java, SQL, Pandas, NumPy, Excel, Matplotlib, Seaborn, Power BI,
+Scikit-learn, Machine Learning, Regression, Classification, Clustering,
+Statistics, Probability, MySQL, SQLite, Git, GitHub, VS Code, Jupyter Notebook, HTML, CSS.
+
+ACADEMIC PROJECTS
+Customer Churn Prediction: Built a machine learning model using Python and Pandas.
+Sales Analytics Dashboard: Created a Power BI dashboard to analyze revenue trends.
+Customer Segmentation: Implemented K-Means clustering.
+
+CAREER INTERESTS
+Data Science, Data Analytics, Machine Learning and Business Intelligence.

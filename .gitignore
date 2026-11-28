@@ -1,0 +1,29 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Environment variables
+.env
+.env.*
+
+# Testing cache
+.pytest_cache/
+
+# Uploaded resumes
+uploads/
+
+# System files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareerGraph AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<script>try{var t=localStorage.getItem('cg_theme');document.documentElement.dataset.theme=['dark','light','ocean','sunset','forest'].indexOf(t)>-1?t:'dark'}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+<div class="shell">
+  <aside class="side" id="side" aria-label="Primary">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" style="fill:var(--vio)"/><circle cx="9" cy="22" r="2.6" fill="#fff"/><circle cx="16" cy="11" r="2.6" style="fill:var(--cy)"/><circle cx="23" cy="20" r="2.6" fill="#fff"/><path d="M9 22l7-11 7 9" stroke="#fff" stroke-width="1.6" fill="none"/></svg>
+      <span class="lbl">CareerGraph AI</span>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <button class="btn ghost" id="themeBtn" aria-label="Switch color theme"><i data-lucide="palette"></i><span class="lbl" id="themeLbl">Theme</span></button>
+      <button class="btn ghost" id="collapseBtn" aria-label="Collapse sidebar"><i data-lucide="panel-left-close"></i><span class="lbl">Collapse</span></button>
+      <div class="me"><div class="av" id="av">G</div><div class="lbl"><b id="meName">Guest</b><small>Student profile</small></div></div>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <button class="btn ghost menu" id="menuBtn" aria-label="Open menu"><i data-lucide="menu"></i></button>
+      <h1 id="title">Overview</h1>
+      <span class="pill" id="apiPill">Connecting…</span>
+    </header>
+    <main id="view" class="view" tabindex="-1" aria-live="polite"></main>
+  </div>
+</div>
+<div class="scrim" id="scrim"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<dialog id="dlg"><div id="dlgBody"></div><button class="btn" id="dlgClose">Close</button></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.383.0/dist/umd/lucide.min.js"></script>
+<script src="/static/app.js?v=final2"></script>
+</body>
+</html>
