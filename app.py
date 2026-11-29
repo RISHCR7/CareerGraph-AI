@@ -21,33 +21,44 @@ class Profile(BaseModel):
 @contextmanager
 def connect():
     db = sqlite3.connect(ROOT / 'career.db')
-
     try:
-        db.execute('''
-            CREATE TABLE IF NOT EXISTS history (
-                id INTEGER PRIMARY KEY,
-                created TEXT DEFAULT CURRENT_TIMESTAMP,
-                result TEXT
-            )
-        ''')
-
+        db.execute('CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY, created TEXT DEFAULT CURRENT_TIMESTAMP, result TEXT)')
         yield db
         db.commit()
-
     except Exception:
         db.rollback()
         raise
-
     finally:
         db.close()
+
 def recommend(p):
-    found={s for s in allskills if re.search(r'(?<!\w)'+re.escape(s)+r'(?!\w)',p.skills.lower())}
-    sim=cosine_similarity(vec.transform([p.skills]),matrix)[0]; out=[]
-    for i,r in enumerate(roles):
-        if p.domain!='Any' and r['domain']!=p.domain: continue
-        matched=[s for s in r['skills'] if s in found]; missing=[s for s in r['skills'] if s not in found]; coverage=len(matched)/len(r['skills']); score=p.weight*coverage+(1-p.weight)*float(sim[i]);
-        out.append({**r,'matched':matched,'missing':missing,'score':round(score*100,1),'coverage':round(coverage*100,1),'text_similarity':round(float(sim[i])*100,1),'roadmap':[{'skill':s,'weeks':max(1,(10+p.hours-1)//p.hours),'task':f'Complete a tutorial and build a small practical exercise using {s}.','resource':'https://www.google.com/search?q='+s.replace(' ','+')+'+official+documentation'} for s in missing]})
-    return {'detected':sorted(found),'results':sorted(out,key=lambda r:-r['score'])[:5]}
+    found = {s for s in allskills if re.search(r'(?<!\w)' + re.escape(s) + r'(?!\w)', p.skills.lower())}
+    sim = cosine_similarity(vec.transform([p.skills]), matrix)[0]
+    out = []
+    for i, r in enumerate(roles):
+        if p.domain != 'Any' and r['domain'] != p.domain:
+            continue
+        matched = [s for s in r['skills'] if s in found]
+        missing = [s for s in r['skills'] if s not in found]
+        coverage = len(matched) / len(r['skills'])
+        similarity = float(sim[i])
+        score = p.weight * coverage + (1 - p.weight) * similarity
+        eligibility = round(coverage * 100, 1)
+        compatibility = round(score * 100, 1)
+        status = ('All required skills matched' if not missing else
+                  'High skill coverage' if eligibility >= 75 else
+                  'Partial skill coverage' if eligibility >= 50 else 'Needs skill development')
+        out.append({**r, 'matched': matched, 'missing': missing,
+                    'score': compatibility, 'coverage': eligibility,
+                    'text_similarity': round(similarity * 100, 1),
+                    'eligibility': eligibility, 'compatibility': compatibility,
+                    'status': status, 'fully_qualified': not missing,
+                    'matched_count': len(matched), 'missing_count': len(missing),
+                    'required_count': len(r['skills']),
+                    'roadmap': [{'skill': s, 'weeks': max(1, (10+p.hours-1)//p.hours),
+                                 'task': f'Complete a tutorial and build a small practical exercise using {s}.',
+                                 'resource': 'https://www.google.com/search?q='+s.replace(' ','+')+'+official+documentation'} for s in missing]})
+    return {'detected': sorted(found), 'results': sorted(out, key=lambda r: -r['score'])[:5]}
 @app.get('/api/catalog')
 def catalog(): return {'skills':allskills,'domains':sorted({r['domain'] for r in roles}),'roles':len(roles),'role_details':roles}
 @app.post('/api/recommend')

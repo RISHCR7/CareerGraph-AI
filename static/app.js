@@ -83,6 +83,10 @@ const pick = (o, ks) => { for (const k of ks) if (o && o[k] != null) return o[k]
 const arr = v => Array.isArray(v) ? v.map(i => typeof i === 'object' ? pick(i, ['skill', 'name']) : i) : (v && typeof v === 'object' ? Object.values(v).flat() : (v ? String(v).split(/,\s*/) : []));
 const pct = v => { const n = parseFloat(v); return isNaN(n) ? null : Math.round(n * 10) / 10; };
 const normRec = r => ({
+  eligibility: pct(pick(r, ['eligibility', 'coverage'])),
+  compatibility: pct(pick(r, ['compatibility', 'score'])),
+  status: r.status,
+  fullyQualified: r.fully_qualified,
   title: pick(r, ['career', 'role', 'title', 'name', 'career_title', 'job_role']) || 'Unknown role',
   domain: pick(r, ['domain', 'category', 'field']),
   score: pct(pick(r, ['score', 'compatibility', 'compatibility_score', 'match_score', 'match_percentage', 'final_score', 'match'])),
@@ -122,10 +126,19 @@ function applyTheme(n) {
 const scoreColor = v => v == null ? '#94A3B8' : v >= 75 ? '#10B981' : v >= 50 ? '#22D3EE' : v >= 30 ? '#FBBF24' : '#F472B6';
 const ring = (v, size = 76) => { const r = 30, c = 2 * Math.PI * r; return `<div class="ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 76 76" width="${size}" height="${size}"><circle class="bg" cx="38" cy="38" r="${r}"/><circle class="fg" style="stroke:${scoreColor(v)};color:${scoreColor(v)}" cx="38" cy="38" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-off="${c * (1 - (v || 0) / 100)}"/></svg><b>${v == null ? '–' : Math.round(v) + '%'}</b></div>`; };
 const bars = o => Object.entries(o || {}).filter(([, v]) => typeof v === 'number').map(([k, v]) => { const p = pct(v); return `<div style="margin:8px 0"><div class="row sp"><small>${esc(k.replace(/_/g, ' '))}</small><small>${p}%</small></div><div class="bar"><i style="width:${p}%"></i></div></div>`; }).join('');
+const eligibility = r => {
+  const total = (r.matched?.length || 0) + (r.missing?.length || 0);
+  return r.eligibility ?? (total ? Math.round(1000 * r.matched.length / total) / 10 : null);
+};
+const eligibilityBlock = r => {
+  const e = eligibility(r);
+  return `<div style="margin:12px 0"><div class="row sp"><small>Skill Eligibility</small><b>${e == null ? '–' : e + '%'}</b></div>${e == null ? '' : `<div class="bar" style="margin-top:6px"><i style="width:${Math.max(0, Math.min(100,e))}%;background:#10B981"></i></div>`}${e === 100 ? '<p style="color:var(--ok);margin-top:6px">✓ All required skills matched</p>' : ''}</div>`;
+};
+const compatibilityRing = (r, size=76) => `<div style="text-align:center">${ring(r.score,size)}<small class="sub">Compatibility</small></div>`;
 const when = d => {
     if (!d) return '–';
 
-    let value = d.replace(" ", "T");
+    let value = typeof d === "string" ? d.replace(" ", "T") : new Date(d).toISOString();
 
     // Treat SQLite timestamps as UTC
     if (!/(Z|[+-]\d{2}:\d{2})$/i.test(value)) {
@@ -160,9 +173,9 @@ const views = {
     m.innerHTML = `<h2>Welcome back${name ? ', ' + esc(name) : ''}</h2><p class="sub">Your career intelligence summary, computed from your latest analysis.</p>
     <div class="banner"><div><h3>${b ? `Your strongest match is ${esc(b.title)}` : 'Find the career your skills already fit'}</h3><p class="sub" style="margin:4px 0 0">${b ? `${b.missing.length} skill${b.missing.length === 1 ? '' : 's'} stand between you and full readiness.` : 'Upload a resume and the recommendation engine ranks careers and finds your skill gaps.'}</p></div>
     <div class="row"><button class="btn pri" data-go="analyzer"><i data-lucide="upload"></i>Upload resume</button><button class="btn" data-go="explorer"><i data-lucide="compass"></i>Explore careers</button></div></div>
-    ${r ? `<div class="grid g4">${[['Skills detected', flat(r.skills).length, '', 'cpu'], ['Career matches', r.recs.length, '', 'briefcase'], ['Best compatibility', b?.score ?? 0, '%', 'target'], ['Missing skills', b?.missing.length ?? 0, '', 'puzzle']].map(([l, v, s, ic]) => `<div class="card stat"><div class="ic"><i data-lucide="${ic}"></i></div><b data-count="${v}" data-suf="${s || ''}">0</b><span>${l}</span></div>`).join('')}</div>
-    <div class="grid g2" style="margin-top:16px"><div class="card"><h3>Career readiness</h3><div class="chart"><canvas id="c1"></canvas></div></div><div class="card"><h3>Skill distribution</h3><div class="chart"><canvas id="c2"></canvas></div></div></div>
-    <h3 style="margin:24px 0 10px">Top recommended careers</h3><div class="grid g3">${r.recs.slice().sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 3).map(x => `<div class="card row">${ring(x.score)}<div><h3>${esc(x.title)}</h3><small class="sub">${esc(x.domain || '')}</small></div></div>`).join('')}</div>` : `<div style="margin-top:16px">${noResult()}</div>`}
+    ${r ? `<div class="grid g4">${[['Skills detected', flat(r.skills).length, '', 'cpu'], ['Career matches', r.recs.length, '', 'briefcase'], ['Best career compatibility', b?.score ?? 0, '%', 'target'], ['Skill eligibility (top role)', eligibility(b || {}) ?? 0, '%', 'puzzle']].map(([l, v, s, ic]) => `<div class="card stat"><div class="ic"><i data-lucide="${ic}"></i></div><b data-count="${v}" data-suf="${s || ''}">0</b><span>${l}</span></div>`).join('')}</div>
+    <div class="grid g2" style="margin-top:16px"><div class="card"><h3>Career compatibility</h3><div class="chart"><canvas id="c1"></canvas></div></div><div class="card"><h3>Skill distribution</h3><div class="chart"><canvas id="c2"></canvas></div></div></div>
+    <h3 style="margin:24px 0 10px">Top recommended careers</h3><div class="grid g3">${r.recs.slice().sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 3).map(x => `<div class="card row">${compatibilityRing(x)}<div><h3>${esc(x.title)}</h3><small class="sub">${esc(x.domain || '')}</small>${eligibilityBlock(x)}</div></div>`).join('')}</div>` : `<div style="margin-top:16px">${noResult()}</div>`}
     <h3 style="margin:24px 0 10px">Recent analyses</h3>${hl.length ? `<div class="card scroll">${histTable(hl)}</div>` : (state.ep.history ? empty('history', 'No saved analyses', 'Completed analyses appear here.') : unsupported('History', 'expose a GET history endpoint.'))}`;
     if (r) {
       const top = r.recs.slice().sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 6);
@@ -228,8 +241,8 @@ const views = {
     const draw = () => {
       const q = $('#q').value.toLowerCase(), d = $('#fd').value, s = $('#so').value;
       const l = recs.filter(r => (!d || r.domain === d) && (r.title + r.matched + r.missing).toLowerCase().includes(q)).sort((a, b) => s === 'a' ? a.title.localeCompare(b.title) : s === 'm' ? a.missing.length - b.missing.length : (b.score ?? 0) - (a.score ?? 0));
-      $('#cards').innerHTML = l.length ? l.map(r => `<article class="card"><div class="row sp"><div><h3>${esc(r.title)}</h3><small class="sub">${esc(r.domain || 'Domain not provided')}</small></div>${ring(r.score)}</div>
-      ${r.description ? `<p class="sub" style="margin:10px 0">${esc(r.description)}</p>` : ''}<p class="sub" style="margin:10px 0 6px">Matched</p>${tagList(r.matched, 'ok')}<p class="sub" style="margin:10px 0 6px">Missing</p>${tagList(r.missing, 'bad')}
+      $('#cards').innerHTML = l.length ? l.map(r => `<article class="card"><div class="row sp"><div><h3>${esc(r.title)}</h3><small class="sub">${esc(r.domain || 'Domain not provided')}</small></div>${compatibilityRing(r)}</div>${eligibilityBlock(r)}
+      ${r.description ? `<p class="sub" style="margin:10px 0">${esc(r.description)}</p>` : ''}<p class="sub" style="margin:10px 0 6px">Matched</p>${tagList(r.matched, 'ok')}<p class="sub" style="margin:10px 0 6px">Missing</p>${r.missing.length ? tagList(r.missing, 'bad') : '<span style="color:var(--ok)">No skill gaps detected</span>'}
       ${r.breakdown && typeof r.breakdown === 'object' ? `<div style="margin-top:12px">${bars(r.breakdown)}</div>` : ''}
       <div class="row" style="margin-top:14px"><button class="btn" data-detail="${esc(r.title)}">View career details</button><button class="btn pri" data-road="${esc(r.title)}">View learning roadmap</button></div></article>`).join('') : empty('search-x', 'No matches', 'Try a different search or filter.');
       icons(); animateRings();
@@ -248,7 +261,7 @@ const views = {
       let r = recs[$('#pick').value];
       if (state.ep.gap) { try { const g = normRec(await request(state.ep.gap, { career: r.title, skills: flat(state.result.skills), domain: r.domain })); r = { ...r, matched: g.matched.length ? g.matched : r.matched, missing: g.missing.length ? g.missing : r.missing, breakdown: r.breakdown || g.breakdown }; } catch {} }
       const labels = [...r.matched, ...r.missing];
-      $('#gp').innerHTML = `<div class="grid g2"><div class="card row">${ring(r.score, 110)}<div><h3>Career readiness</h3><p class="sub" style="margin:0">${r.matched.length} of ${labels.length} required skills matched.</p></div></div>
+      $('#gp').innerHTML = `<div class="grid g2"><div class="card row">${compatibilityRing(r, 110)}<div><h3>Career compatibility</h3><p class="sub" style="margin:0">${r.matched.length} of ${labels.length} required skills matched.</p>${eligibilityBlock(r)}</div></div>
       <div class="card"><h3>Improvement priorities</h3>${r.missing.length ? `<ol style="padding-left:20px;margin-top:8px">${r.missing.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : '<p class="sub">No missing skills. You match every listed requirement.</p>'}</div>
       <div class="card"><h3>Skills radar</h3>${labels.length ? '<div class="chart"><canvas id="rd"></canvas></div>' : '<p class="sub">No skill lists in the response.</p>'}</div>
       <div class="card"><h3>Score breakdown</h3>${r.breakdown && typeof r.breakdown === 'object' && bars(r.breakdown) ? bars(r.breakdown) : '<p class="sub">The backend did not return score components for this career.</p>'}</div>
@@ -330,9 +343,9 @@ async function loadCareers() {
   state.careers = (Array.isArray(raw) ? raw : pick(raw, ['role_details', 'careers', 'items', 'results', 'catalog']) || Object.entries(raw).map(([k, v]) => ({ title: k, ...v }))).map(normRec);
 }
 function histTable(l, detail) {
-  return `<table><tr><th>Date</th><th>Top role</th><th>Score</th>${detail ? '<th></th>' : ''}</tr>${l.map((h, i) => {
+  return `<table><tr><th>Date (IST)</th><th>Top role</th><th>Compatibility</th><th>Skill Eligibility</th>${detail ? '<th></th>' : ''}</tr>${l.map((h, i) => {
     const res = normResult(h), top = res.recs[0] || normRec(h), sc = top.score ?? pct(pick(h, ['score', 'best_score']));
-    return `<tr><td>${when(pick(h, ['created_at', 'timestamp', 'date', 'analyzed_at']))}</td><td>${esc(top.title === 'Unknown role' ? '–' : top.title)}</td><td>${sc == null ? '–' : sc + '%'}</td>${detail ? `<td><button class="btn" data-hist="${i}">View details</button></td>` : ''}</tr>`;
+    return `<tr><td>${when(pick(h, ['created_at', 'timestamp', 'date', 'analyzed_at']))}</td><td>${esc(top.title === 'Unknown role' ? '–' : top.title)}</td><td>${sc == null ? '–' : sc + '%'}</td><td>${eligibility(top) == null ? '–' : eligibility(top) + '%'}</td>${detail ? `<td><button class="btn" data-hist="${i}">View details</button></td>` : ''}</tr>`;
   }).join('')}</table>`;
 }
 function animateRings() { requestAnimationFrame(() => $$('.ring .fg').forEach(c => c.style.strokeDashoffset = c.dataset.off)); }
@@ -357,10 +370,10 @@ document.addEventListener('click', async e => {
   else if (t.dataset.road) { state.career = t.dataset.road; go('roadmap'); }
   else if (t.dataset.detail) {
     const r = state.result.recs.find(x => x.title === t.dataset.detail);
-    dialog(`<h3>${esc(r.title)}</h3><p class="sub">${esc(r.domain || '')}</p><p>${esc(r.description || 'No description supplied by the backend.')}</p>${r.required.length ? `<p class="sub">Required skills</p>${tagList(r.required)}` : ''}<p class="sub">Matched</p>${tagList(r.matched, 'ok')}<p class="sub">Missing</p>${tagList(r.missing, 'bad')}`);
+    dialog(`<h3>${esc(r.title)}</h3><p class="sub">${esc(r.domain || '')}</p><p>${esc(r.description || 'No description supplied by the backend.')}</p>${r.required.length ? `<p class="sub">Required skills</p>${tagList(r.required)}` : ''}<p class="sub">Matched</p>${tagList(r.matched, 'ok')}<p class="sub">Missing</p>${tagList(r.missing, 'bad')}${eligibilityBlock(r)}${compatibilityRing(r)}`);
   } else if (t.dataset.hist) {
     let h = window._hist[t.dataset.hist]; try { if (h.id && state.ep.historyItem) h = await request(state.ep.historyItem,{id:h.id}); } catch(e) { toast(e.message,'err'); } const res = normResult(h);
-    dialog(`<h3>Analysis from ${when(pick(h, ['created_at', 'timestamp', 'date', 'analyzed_at']))}</h3>${res.recs.length ? res.recs.map(r => `<div class="row sp" style="margin:12px 0"><div><b>${esc(r.title)}</b>${tagList(r.missing, 'bad')}</div>${ring(r.score, 60)}</div>`).join('') : '<p class="sub">This record holds no recommendation details.</p>'}${flat(res.skills).length ? `<p class="sub">Skills</p>${tagList(flat(res.skills))}` : ''}`);
+    dialog(`<h3>Analysis from ${when(pick(h, ['created_at', 'timestamp', 'date', 'analyzed_at']))}</h3>${res.recs.length ? res.recs.map(r => `<div class="row sp" style="margin:12px 0"><div><b>${esc(r.title)}</b>${eligibilityBlock(r)}<small>Missing skills</small>${r.missing.length ? tagList(r.missing, 'bad') : '<p style="color:var(--ok)">All required skills matched</p>'}</div>${compatibilityRing(r, 60)}</div>`).join('') : '<p class="sub">This record holds no recommendation details.</p>'}${flat(res.skills).length ? `<p class="sub">Skills</p>${tagList(flat(res.skills))}` : ''}`);
     animateRings();
   }
 });
